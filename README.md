@@ -1,90 +1,86 @@
-# OJT İş Takip — GitHub Pages sürümü
+# Ek-16 Hat Mekanik Logbook Uygulaması
 
-Ek-16 iş kayıtlarını ve taranmış belgeleri doğrudan kullanıcının Google Drive hesabında saklayan statik web/PWA uygulaması. Node.js sunucusu, ayrı veritabanı ve Client Secret gerektirmez.
+Expo SDK 54 / React Native ile hazırlanmış, Google Sheets ve Google Drive bağlantılı Ek-16 kayıt uygulaması.
 
-## Sürüm 10 özellikleri
+Aktif uygulama girişi `expo-router` üzerinden `app/index.tsx` dosyasıdır. Eski ve kullanılmayan `App.js` kaynak kodu, derleme/lint karışıklığı oluşturmaması için `legacy/App.legacy.txt` altında arşivlenmiştir.
 
-- Belge türüne göre yalnızca gerekli referans alanları gösterilir:
-  - **Bakım kartı:** Bakım kartı no.
-  - **NRC / Item:** NRC no.
-  - **Servise verme / AML:** NRC no. + AML no.
-  - **Diğer:** Referans kutusu gösterilmez.
-- Süre alanı manuel yazılabilir; `−` ve `+` düğmeleriyle 15 dakikalık (`0,25 saat`) adımlarla değiştirilebilir.
-- İş grubu seçimi kaldırılmıştır. Bütün Ek-16 iş türleri tek listede gösterilir.
-- Daha önce hiç açılmamış iş türleri seçim listesinde ve arşivde kırmızı işaretlenir.
-- İkinci ekran olarak **PDF Dashboard** eklenmiştir:
-  - Google Drive’daki bağlı belgelerin ilk sayfa küçük resimleri,
-  - W/O, NRC, A/C, açıklama, etiket ve PDF notu,
-  - Tüm bu alanlarda arama,
-  - Etikete göre filtreleme,
-  - PDF’i açma ve belge bilgilerini düzenleme.
-- Dashboard, masaüstünde sol etiket menüsü ve kart görünümü; mobilde uyarlanabilir tek sütun düzeni kullanır.
-- PDF önizleme sistemi düzeltildi:
-  - Drive küçük resim bağlantılarına bağlı kalmaz.
-  - PDF’in ilk sayfası uygulamaya dahil edilen PDF.js ile tarayıcıda oluşturulur.
-  - Aynı anda en fazla iki önizleme işlenerek bellek ve işlemci kullanımı sınırlandırılır.
+> GitHub'da bu dosyanın görüntülendiği sayfa uygulamanın kendisi değildir; kaynak kod deposunun açıklama sayfasıdır. Uygulama GitHub Pages'a yayımlandıktan sonra `https://KULLANICI_ADI.github.io/Ek-16_v2/` adresinden açılır.
 
-## Kayıt ve mükerrer tarih kuralları
+## GitHub Pages ile yayınlama
 
-- Aynı gün birden fazla kayıt oluşturulabilir; kayıt engellenmez, kaydetmeden önce uyarı gösterilir.
-- Mükerrer bir tarihte yalnızca bir kayıt uygun kabul edilir.
-- Uygun kayıt seçilirken başka bir tekil tarihte henüz açılmamış veya daha az temsil edilen iş türlerine öncelik verilir.
-- Diğer aynı tarihli kayıtlar **“Bu iş için uygun değil — aynı tarih kullanıldı”** uyarısıyla gösterilir.
-- `11.07.2026`, `11/07/2026`, `2026-07-11` ve aynı güne karşılık gelen tarih-saat değerleri aynı tarih kabul edilir.
-- Temmuz ve Ağustos 2026 çalışma takviminde Off dışındaki boş günler kırmızı gösterilir.
+Bu proje `Ek-16_v2` adlı GitHub deposu için ayarlanmıştır. `app.json` içindeki `experiments.baseUrl` değeri `/Ek-16_v2` olmalıdır.
 
-## 1. Google Cloud ayarı
+### Otomatik yayınlama
 
-1. Google Cloud Console’da projenizi açın.
-2. **Google Drive API** hizmetini etkinleştirin.
-3. **Google Auth Platform > Clients** bölümünde **Web application** türünde OAuth istemcisi oluşturun veya mevcut istemciyi açın.
-4. GitHub Pages adresiniz `https://KULLANICI.github.io/ojt-is-takip/` olacaksa **Authorized JavaScript origins** alanına şunu ekleyin:
+1. Proje dosyalarını GitHub deposunun `main` dalına yükleyin.
+2. GitHub'da **Settings > Pages** bölümünü açın.
+3. **Build and deployment > Source** alanında **GitHub Actions** seçin.
+4. **Actions** sekmesindeki `Expo Web'i GitHub Pages'a Yayinla` iş akışının tamamlanmasını bekleyin.
+5. Uygulamayı `https://KULLANICI_ADI.github.io/Ek-16_v2/` adresinden açın.
 
-```text
-https://KULLANICI.github.io
-```
-
-5. OAuth uygulaması test modundaysa uygulamayı kullanacak Gmail adreslerini **Audience > Test users** bölümüne ekleyin.
-
-## 2. Client ID
-
-`public/config.js` dosyasındaki örnek değeri Web Client ID ile değiştirin:
-
-```js
-window.OJT_CONFIG = {
-  GOOGLE_CLIENT_ID: 'BURAYA_GOOGLE_CLIENT_ID.apps.googleusercontent.com'
-};
-```
-
-Client ID herkese açık tanımlayıcıdır. Client Secret eklemeyin.
-
-## 3. GitHub Pages yayını
-
-Depoyu GitHub’a gönderin:
+### Bilgisayardan manuel yayınlama
 
 ```bash
-git add .
-git commit -m "OJT uygulamasi v10"
-git push
+npm install
+npm run deploy
 ```
 
-Ardından depoda **Settings > Pages > Build and deployment > Source** bölümünden **GitHub Actions** seçin. `.github/workflows/pages.yml` dosyası `public` klasörünü yayınlar.
+Ardından GitHub'da **Settings > Pages > Deploy from a branch** seçeneğinde `gh-pages` dalını ve `/(root)` klasörünü seçin.
 
-## PWA kurulumu
+## Yerel çalıştırma
 
-### iPhone / iPad
+```bash
+npm install
+npx expo start
+```
 
-Safari’de siteyi açın, **Paylaş > Ana Ekrana Ekle** seçeneğini kullanın.
+Terminalde `w` tuşuna basarak web sürümünü açabilirsiniz.
 
-### Android / masaüstü Chrome
+## Yeni özellikler
 
-Tarayıcının adres çubuğundaki **Yükle** seçeneğini veya menüdeki **Uygulamayı yükle** komutunu kullanın.
+- 5 ayrı MOTM/12 form grubu
+- Grup 1-4 için 10 kayıt ve her task türünden en az bir kayıt kontrolü
+- Aylık minimum 12, hedef 13 farklı gün kontrolü
+- Aynı tarihteki birden fazla işin kabul edilmesi ve OJT taslağına alınması
+- Referans türü: bakım kartı, NRC/item, servise verme (NRC + AML)
+- Kalıcı `TT mühürlü` checkbox'ı
+- Zorunlu taranmış doküman/PDF
+- Tarihe göre yeni-eski listeleme
+- Kayıt silinirken bağlı Drive PDF dosyasını silme
+- Eski Sheet verilerini koruyan sütun genişletmesi
 
-## Veri ve güvenlik
+Ayrıntılı karşılaştırma: [KURAL_KARSILASTIRMASI.md](./KURAL_KARSILASTIRMASI.md)
 
-- Kayıtlar `OJT İş Takip/ojt-kayitlari.json` dosyasında saklanır.
-- Belgeler `OJT İş Takip/Belgeler` klasörüne yüklenir.
-- PDF Dashboard küçük resimleri, Drive’dan indirilen PDF’in ilk sayfasının tarayıcıda yerel olarak işlenmesiyle oluşturulur; PDF içeriği başka bir servise gönderilmez.
-- Uygulama `drive.file` iznini kullanır ve kendi oluşturduğu dosyaları yönetir.
-- Google erişim anahtarı tarayıcıda süreli olarak saklanır; süresi dolduğunda yeniden bağlantı istenir.
-- Drive verileri GitHub deposuna yazılmaz.
+## Google Apps Script güncellemesi
+
+1. `google-apps-script/Code.gs` dosyasını açın.
+2. En üstteki `SPREADSHEET_ID` ve `PDF_FOLDER_ID` değerlerini kontrol edin.
+3. Apps Script projesindeki eski kodun tamamını bu dosyayla değiştirin.
+4. Apps Script editöründe `testDriveAccess` fonksiyonunu bir kez çalıştırıp yetki verin.
+5. **Deploy > Manage deployments > Edit > New version > Deploy** adımlarıyla yeni sürümü yayımlayın.
+6. Yeni deployment oluşturulduysa `app/index.tsx` içindeki `GOOGLE_SCRIPT_URL` değerini güncelleyin.
+
+Yeni `Referans Türü`, `TT Mühürlü` ve `PDF ID` alanlarının saklanması ve kayıt silindiğinde bağlı PDF'nin de kaldırılması için Apps Script'in yeniden yayımlanması zorunludur.
+
+## Veri sayfaları
+
+Google Spreadsheet içinde aşağıdaki sayfalar kullanılır:
+
+- `Form_Grup_1`
+- `Form_Grup_2`
+- `Form_Grup_3`
+- `Form_Grup_4`
+- `Form_Grup_5`
+
+İlk 9 sütun eski sürümle aynı sıradadır. Yeni alanlar sona eklenir; mevcut kayıtlar taşınmaz.
+
+## Kontroller
+
+```bash
+npm run lint
+npm run typecheck
+npm run predeploy
+
+# Tüm kontrolleri tek komutla çalıştırmak için
+npm run check
+```
