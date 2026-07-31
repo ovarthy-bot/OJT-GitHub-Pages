@@ -1,18 +1,20 @@
 {
   "name": "ek16logbookapp",
   "main": "expo-router/entry",
-  "version": "1.1.0",
+  "version": "1.1.2",
   "scripts": {
     "start": "expo start",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web",
+    "web": "node scripts/serve-static.js",
     "lint": "expo lint",
-    "predeploy": "expo export -p web --clear",
-    "deploy": "gh-pages --nojekyll -d dist",
+    "predeploy": "npm run verify-static",
+    "deploy": "gh-pages --nojekyll -d public",
     "typecheck": "tsc --noEmit",
-    "check": "npm run lint && npm run typecheck && npm run predeploy"
+    "check": "npm run lint && npm run typecheck && npm run verify-static",
+    "web:expo": "expo start --web",
+    "verify-static": "node --check app.js && node --check public/app.js && node scripts/verify-static-sync.js"
   },
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",

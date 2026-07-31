@@ -1,51 +1,29 @@
-# Revizyon ve Analiz Raporu — v1.1.0
+# Revizyon Raporu — v1.1.2
 
-## Tespit edilen temel sorunlar
+## Düzeltilen sorunlar
 
-1. Aktif OJT seçim algoritması aynı tarihi daha önce seçilmişse sonraki kaydı tamamen eliyordu.
-2. Zorunlu iş türü eşleştirmesi, her iş türünü farklı bir tarihe bağlamaya çalıştığı için aynı gün yapılan geçerli işler grup hedeflerine dahil edilemiyordu.
-3. Grup kartlarında mevcut kapasite, kayıt sayısı yerine benzersiz gün sayısıyla gösteriliyordu.
-4. Proje kökündeki `App.js` aktif giriş dosyası değildi ve `.js` uzantısına rağmen TypeScript sözdizimi içerdiğinden lint/derleme araçlarında karışıklık oluşturuyordu.
-5. TypeScript kontrolü için yalnız `npx tsc --noEmit` önerildiğinden, bağımlılıklar kurulmadan çalıştırıldığında yanlış `tsc` paketinin indirilmesi mümkündü.
+1. Statik web uygulaması aynı tarihteki kayıtlardan yalnızca birini uygun kabul ediyordu.
+2. Diğer kayıtlar kırmızı satır, “MÜKERRER · UYGUN DEĞİL” rozeti ve ret mesajı alıyordu.
+3. Kayıt sırasında gereksiz bir mükerrer tarih onayı isteniyordu.
+4. İki ayrı GitHub Pages iş akışı farklı uygulamaları aynı siteye yayımlayabiliyordu.
+5. `npm run deploy`, kullanılan kapsamlı web arayüzü yerine Expo `dist` çıktısını hedefliyordu.
 
 ## Uygulanan revizyonlar
 
-- Aynı tarihteki farklı kayıtların OJT taslağına birlikte seçilmesine izin verildi.
-- Mükerrer tarih, uygunluk reddi veya kırmızı uyarı nedeni olmaktan çıkarıldı.
-- Farklı tarihleri tercih eden puanlama korundu; bu yalnız aylık 12–13 farklı gün hedefine yardımcı olur, kayıtları engellemez.
-- Grup 1–4 için 10 kayıt ve her iş türünden en az bir kayıt koşulları korunmuştur.
-- Aylık minimum 12 ve hedef 13 farklı gün koşulu korunmuştur; aynı gün içindeki birden fazla iş aylık hesapta tek gün sayılır.
-- Grup ekranlarındaki mevcut kapasite artık seçilebilir kayıt sayısını gösterir.
-- Sürüm `1.1.0` olarak güncellendi.
-- Aktif olmayan `App.js`, `legacy/App.legacy.txt` olarak arşivlendi.
-- `npm run typecheck` ve `npm run check` komutları eklendi.
-- README ve kural dokümanı yeni davranışla uyumlu hale getirildi.
+- Tarih bazlı eleme algoritması kaldırıldı.
+- Geçerli tarih ve tanımlı Ek-16 iş türü bulunan bütün kayıtlar kabul edilir.
+- Aynı tarihteki her kayıt grup iş adedine ayrı ayrı katılır.
+- Kırmızı mükerrer tarih uyarıları ve stilleri kaldırıldı.
+- Tarih alanındaki bilgi metni nötr/olumlu biçimde güncellendi.
+- Aynı tarih için kayıt onay penceresi kaldırıldı.
+- Aylık farklı gün hesabı değiştirilmedi; aynı tarih tek gün sayılır.
+- Tek GitHub Pages iş akışı bırakıldı ve `public/` klasörü yayın kaynağı yapıldı.
+- `npm run web` kapsamlı statik uygulamayı açacak şekilde düzenlendi.
+- Servis çalışanı önbelleği `v11` olarak yükseltildi.
+- Kök ve `public` yayın dosyalarının eşleşmesini doğrulayan kontrol eklendi.
 
-## Doğrulama sonucu
+## Sürüm
 
-Gerçek seçim fonksiyonlarıyla oluşturulan test senaryosu:
-
-- Tarih: tüm 10 kayıt için `04/Jul/2026`
-- Grup: Grup 1
-- İş türleri: Task 1 ve Task 2 mevcut
-- Sonuç: `10/10` kayıt seçildi
-- Eksik iş türü: yok
-- Seçilebilir kayıt: `10`
-- Aylık farklı gün: `1`
-
-TypeScript/TSX sözdizimi ve proje JSON dosyaları ayrıca doğrulanmıştır.
-
-## Kullanım
-
-```powershell
-cd PROJE_KLASORU
-npm install
-npm run check
-npm run web
-```
-
-GitHub Pages için:
-
-```powershell
-npm run deploy
-```
+- Paket: `1.1.2`
+- Expo yapılandırması: `1.1.2`
+- PWA önbelleği: `ojt-is-takip-v12`

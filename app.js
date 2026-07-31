@@ -222,18 +222,14 @@ function monthRecords() {
     return !selectedMonth||date.startsWith(selectedMonth);
   });
 }
-function recordQuality(record) {
-  return (record?.document?30:0)+(validation(record).length===0?20:0)+(record?.taskCard||record?.nrc||record?.aml?10:0)+(Number(record?.duration)>0?2:0);
-}
 function duplicateDateInfo(records) {
-  const byDate=new Map();
+  const byDate=new Map(),duplicateRecords=new Set(),counts=new Map(),duplicateDates=new Set();
   records.forEach(record=>{
     const date=normalizeDate(record?.date);
     if(!date)return;
     if(!byDate.has(date))byDate.set(date,[]);
     byDate.get(date).push(record);
   });
-  const duplicateRecords=new Set(),preferredRecords=new Set(),rejectedRecords=new Set(),counts=new Map(),duplicateDates=new Set(),preferredByDate=new Map();
   byDate.forEach((items,date)=>{
     counts.set(date,items.length);
     if(items.length>1){
@@ -241,78 +237,7 @@ function duplicateDateInfo(records) {
       items.forEach(item=>duplicateRecords.add(item));
     }
   });
-
-  // Her iş türü için her tarihteki en güçlü kaydı belirle. Böylece aynı gün içindeki
-  // seçim, belge/eksik bilgi kalitesini ve iş türünün başka günlerde bulunup bulunmadığını dikkate alır.
-  const taskDateRecords=new Map();
-  records.forEach(record=>{
-    const date=normalizeDate(record?.date),taskId=resolveTask(record)?.id||String(record?.taskType||'').trim();
-    if(!date||!taskId)return;
-    if(!taskDateRecords.has(taskId))taskDateRecords.set(taskId,new Map());
-    const dateMap=taskDateRecords.get(taskId),current=dateMap.get(date);
-    if(!current||recordQuality(record)>recordQuality(current))dateMap.set(date,record);
-  });
-  const outsideDuplicateDateCount=taskId=>{
-    const dateMap=taskDateRecords.get(taskId);
-    if(!dateMap)return Number.POSITIVE_INFINITY;
-    return [...dateMap.keys()].filter(date=>!duplicateDates.has(date)).length;
-  };
-
-  // Mükerrer günleri iş türleriyle eşleştirirken, başka bir tekil tarihte hiç açılmamış
-  // iş türleri önce işlenir. Artırmalı eşleştirme aynı iş türünün bütün günleri kapmasını önler.
-  const duplicateCandidatesByTask=new Map();
-  duplicateDates.forEach(date=>{
-    (byDate.get(date)||[]).forEach(record=>{
-      const taskId=resolveTask(record)?.id||String(record?.taskType||'').trim();
-      if(!taskId)return;
-      if(!duplicateCandidatesByTask.has(taskId))duplicateCandidatesByTask.set(taskId,[]);
-      duplicateCandidatesByTask.get(taskId).push(record);
-    });
-  });
-  duplicateCandidatesByTask.forEach((items,taskId)=>items.sort((a,b)=>{
-    const dateA=normalizeDate(a.date),dateB=normalizeDate(b.date);
-    const optionA=(byDate.get(dateA)||[]).length,optionB=(byDate.get(dateB)||[]).length;
-    return optionA-optionB||recordQuality(b)-recordQuality(a)||dateA.localeCompare(dateB)||String(a.createdAt||a.id||'').localeCompare(String(b.createdAt||b.id||''));
-  }));
-  const dateMatch=new Map();
-  const assign=(taskId,seenTasks,seenDates)=>{
-    if(seenTasks.has(taskId))return false;
-    seenTasks.add(taskId);
-    for(const candidate of duplicateCandidatesByTask.get(taskId)||[]){
-      const date=normalizeDate(candidate.date);
-      if(seenDates.has(date))continue;
-      seenDates.add(date);
-      const occupied=dateMatch.get(date),occupiedTask=occupied&&(resolveTask(occupied)?.id||String(occupied.taskType||'').trim());
-      if(!occupied||(occupiedTask&&assign(occupiedTask,seenTasks,seenDates))){dateMatch.set(date,candidate);return true}
-    }
-    return false;
-  };
-  [...duplicateCandidatesByTask.keys()].sort((a,b)=>{
-    const outsideOrder=outsideDuplicateDateCount(a)-outsideDuplicateDateCount(b);
-    if(outsideOrder)return outsideOrder;
-    const candidateOrder=(duplicateCandidatesByTask.get(a)?.length||0)-(duplicateCandidatesByTask.get(b)?.length||0);
-    return candidateOrder||String(a).localeCompare(String(b),'tr',{numeric:true});
-  }).forEach(taskId=>assign(taskId,new Set(),new Set()));
-
-  duplicateDates.forEach(date=>{
-    const items=byDate.get(date)||[];
-    let preferred=dateMatch.get(date);
-    if(!preferred){
-      preferred=[...items].sort((a,b)=>{
-        const taskA=resolveTask(a)?.id||String(a.taskType||'').trim(),taskB=resolveTask(b)?.id||String(b.taskType||'').trim();
-        const outsideOrder=outsideDuplicateDateCount(taskA)-outsideDuplicateDateCount(taskB);
-        if(outsideOrder)return outsideOrder;
-        const dateOptionOrder=(taskDateRecords.get(taskA)?.size||999)-(taskDateRecords.get(taskB)?.size||999);
-        return dateOptionOrder||recordQuality(b)-recordQuality(a)||String(a.createdAt||a.id||'').localeCompare(String(b.createdAt||b.id||''));
-      })[0];
-    }
-    if(preferred){
-      preferredByDate.set(date,preferred);
-      preferredRecords.add(preferred);
-      items.forEach(item=>{if(item!==preferred)rejectedRecords.add(item)});
-    }
-  });
-  return {byDate,duplicateRecords,preferredRecords,rejectedRecords,preferredByDate,counts,duplicateDates};
+  return {byDate,duplicateRecords,counts,duplicateDates};
 }
 function sameDayRecords(value,excludeId='') {
   const date=normalizeDate(value);
@@ -330,71 +255,17 @@ function updateDuplicateDateHint() {
   if(!date||!sameDay.length){
     hint.textContent='';
     hint.classList.add('hidden');
-    $('date').classList.remove('duplicate-input');
     return;
   }
-  hint.textContent=`${formatDate(date)} tarihinde ${sameDay.length} başka kayıt var. Aynı tarih kaydedilebilir; bu tarihte yalnızca bir kayıt uygun sayılır ve seçimde başka bir tarihte henüz açılmamış iş türüne öncelik verilir.`;
+  hint.textContent=`${formatDate(date)} tarihinde ${sameDay.length} başka kayıt var. Aynı tarihteki her iş geçerlidir ve ayrı iş olarak kabul edilir. Aylık farklı gün hesabında bu tarih bir gün sayılır.`;
   hint.classList.remove('hidden');
-  $('date').classList.add('duplicate-input');
 }
-function eligibility(records,duplicates=duplicateDateInfo(records)) {
-  const result=new Map(),groups=new Map();
-  records.forEach(r=>{
-    result.set(r,false);
-    // Mükerrer günün yalnızca otomatik seçilen kaydı değerlendirmeye alınır.
-    if(duplicates.rejectedRecords?.has(r))return;
-    const group=resolveTask(r)?.group||r.group;
-    if(!groups.has(group))groups.set(group,[]);
-    groups.get(group).push(r);
-  });
-  groups.forEach((groupRecords,group)=>{
-    const byType=new Map();
-    groupRecords.forEach(r=>{
-      const date=normalizeDate(r.date);
-      const taskId=resolveTask(r)?.id||String(r.taskType||'').trim();
-      if(!taskId||!date)return;
-      if(!byType.has(taskId))byType.set(taskId,new Map());
-      const dateMap=byType.get(taskId),current=dateMap.get(date);
-      if(!current||recordQuality(r)>recordQuality(current))dateMap.set(date,r);
-    });
-    const candidates=new Map([...byType].map(([type,dateMap])=>[type,[...dateMap.values()].sort((a,b)=>recordQuality(b)-recordQuality(a)||normalizeDate(a.date).localeCompare(normalizeDate(b.date)))]));
-    const dateMatch=new Map();
-    const assign=(type,seenTypes,seenDates)=>{
-      if(seenTypes.has(type))return false;
-      seenTypes.add(type);
-      for(const candidate of candidates.get(type)||[]){
-        const date=normalizeDate(candidate.date);
-        if(seenDates.has(date))continue;
-        seenDates.add(date);
-        const occupied=dateMatch.get(date);
-        if(!occupied||assign(resolveTask(occupied)?.id||String(occupied.taskType||'').trim(),seenTypes,seenDates)){dateMatch.set(date,candidate);return true}
-      }
-      return false;
-    };
-    [...candidates.keys()].sort((a,b)=>candidates.get(a).length-candidates.get(b).length).forEach(type=>assign(type,new Set(),new Set()));
-    const usedDates=new Set(dateMatch.keys()),remainingByDate=new Map();
-    groupRecords.forEach(r=>{
-      const date=normalizeDate(r.date);
-      if(!date||usedDates.has(date))return;
-      const current=remainingByDate.get(date);
-      if(!current||recordQuality(r)>recordQuality(current))remainingByDate.set(date,r);
-    });
-    const matched=[...dateMatch.values()];
-    const remaining=[...remainingByDate.values()].sort((a,b)=>recordQuality(b)-recordQuality(a)||normalizeDate(a.date).localeCompare(normalizeDate(b.date)));
-    const limit=group==='optional'?Number.POSITIVE_INFINITY:10;
-    const selected=new Set([...matched,...remaining.slice(0,Math.max(0,limit-matched.length))]);
-    const mandatory=groupRecords.filter(r=>duplicates.preferredRecords?.has(r));
-    // Her mükerrer tarihten seçilen kayıt mutlaka uygun kalır. Gerekirse daha düşük
-    // öncelikli, mükerrer olmayan bir kayıt 10 işlik görünümün dışına çıkarılır.
-    mandatory.forEach(record=>{
-      if(selected.has(record))return;
-      if(Number.isFinite(limit)&&selected.size>=limit){
-        const removable=[...selected].filter(item=>!duplicates.preferredRecords?.has(item)).sort((a,b)=>recordQuality(a)-recordQuality(b))[0];
-        if(removable)selected.delete(removable);
-      }
-      selected.add(record);
-    });
-    selected.forEach(r=>result.set(r,true));
+function eligibility(records) {
+  const result=new Map();
+  records.forEach(record=>{
+    const task=resolveTask(record);
+    const group=task?.group||record.group;
+    result.set(record,Boolean(normalizeDate(record.date)&&task&&group));
   });
   return result;
 }
@@ -736,18 +607,18 @@ function render() {
   if(SHIFT_CALENDAR[$('month').value]) state.calendarMonth=$('month').value;
   renderShiftCalendar();
   const monthly=monthRecords();
-  const globalDuplicates=duplicateDateInfo(state.records);
-  const eligible=eligibility(monthly,globalDuplicates);
+  const dateInfo=duplicateDateInfo(state.records);
+  const eligible=eligibility(monthly);
   const usable=monthly.filter(r=>eligible.get(r)!==false);
   const days=new Set(usable.map(r=>normalizeDate(r.date)).filter(Boolean)).size;
   const complete=usable.filter(r=>validation(r).length===0&&r.document).length;
   const hours=usable.reduce((sum,r)=>sum+Number(r.duration||0),0);
   const selectedMonth=$('month').value;
-  const duplicateDays=[...globalDuplicates.duplicateDates].filter(date=>!selectedMonth||date.startsWith(selectedMonth)).length;
+  const multiRecordDays=[...dateInfo.duplicateDates].filter(date=>!selectedMonth||date.startsWith(selectedMonth)).length;
   $('metrics').innerHTML=[
     ['Bu ay kullanılabilir',usable.length,usable.length>=40?'good':'warn'],
     ['Farklı gün',`${days} / 13`,days>=12?'good':'warn'],
-    ['Mükerrer gün',duplicateDays,duplicateDays===0?'good':'bad'],
+    ['Çoklu kayıtlı gün',multiRecordDays,'good'],
     ['Belgeli ve uygun',complete,complete===usable.length&&complete>0?'good':'warn'],
     ['Toplam süre',`${hours.toLocaleString('tr-TR',{maximumFractionDigits:2})} sa.`,hours>0?'good':'warn']
   ].map(([label,value,status])=>`<div class="metric ${status}"><span>${label}</span><strong>${value}</strong></div>`).join('');
@@ -765,11 +636,7 @@ function render() {
   const records=filteredRecords().sort((a,b)=>{
     const dateOrder=normalizeDate(b.date).localeCompare(normalizeDate(a.date));
     if(dateOrder)return dateOrder;
-    const preferredOrder=Number(globalDuplicates.preferredRecords.has(b))-Number(globalDuplicates.preferredRecords.has(a));
-    if(preferredOrder)return preferredOrder;
-    const duplicateOrder=Number(globalDuplicates.duplicateRecords.has(b))-Number(globalDuplicates.duplicateRecords.has(a));
-    if(duplicateOrder)return duplicateOrder;
-    return String(b.createdAt||'').localeCompare(String(a.createdAt||''));
+    return String(b.createdAt||b.updatedAt||'').localeCompare(String(a.createdAt||a.updatedAt||''));
   });
   const unopenedTasks=unopenedArchiveTasks();
   if(!records.length&&!unopenedTasks.length){
@@ -779,28 +646,20 @@ function render() {
     return;
   }
   const recordRows=records.map((r,index)=>{
-    const date=normalizeDate(r.date),duplicateCount=globalDuplicates.counts.get(date)||0,duplicateDay=duplicateCount>1;
-    const preferredDuplicate=duplicateDay&&globalDuplicates.preferredRecords.has(r),rejectedDuplicate=duplicateDay&&globalDuplicates.rejectedRecords.has(r);
-    const preferredRecord=duplicateDay?globalDuplicates.preferredByDate.get(date):null;
     const usableRow=eligible.get(r)!==false,issues=validation(r);
-    const unsuitableText='Bu iş için uygun değil - 10 işlik taslak dışında kaldı';
-    const preferredText=`Bu tarih için uygun kayıt olarak seçildi. Henüz başka bir tarihte açılmamış veya daha az açılmış iş türlerine öncelik verildi.`;
-    const rejectedText=`Bu iş için uygun değil - aynı tarih kullanıldı. ${formatDate(date)} için uygun kayıt: ${taskHeading(preferredRecord)}.`;
-    const rowClass=preferredDuplicate?'duplicate-date duplicate-preferred':rejectedDuplicate?'duplicate-date duplicate-rejected':usableRow?'':'ineligible';
-    const duplicateMessage=preferredDuplicate?`<span class="duplicate-warning accepted">${esc(preferredText)}</span>`:rejectedDuplicate?`<span class="duplicate-warning">${esc(rejectedText)}</span>`:'';
-    const duplicateBadge=preferredDuplicate?'<span class="date-duplicate-badge accepted">MÜKERRER · UYGUN</span>':rejectedDuplicate?'<span class="date-duplicate-badge">MÜKERRER · UYGUN DEĞİL</span>':'';
-    return `<tr class="${rowClass}">
+    const unsuitableText='Bu kayıt uygunluk hesabına alınamadı - geçerli tarih veya iş türü bulunamadı';
+    return `<tr class="${usableRow?'':'ineligible'}">
       <td data-label="NO">${index+1}</td>
       <td data-label="İŞ TÜRÜ / YAPILAN İŞ">
         <span class="task-type-label">İŞ TÜRÜ</span>
         <span class="task-type-heading">${esc(taskHeading(r))}</span>
         <strong class="task-description">${esc(taskText(r))}</strong>
         <span class="task-meta">${esc(recordGroupLabel(r))}</span>
-        ${duplicateMessage||(!usableRow?`<span class="unsuitable">${unsuitableText}</span>`:'')}
+        ${!usableRow?`<span class="unsuitable">${unsuitableText}</span>`:''}
         ${issues.length?`<span class="row-warning">${issues.length} eksik bilgi</span>`:''}
       </td>
       <td data-label="UÇAK / KOMPONENT">${esc(r.aircraft||'-')}</td>
-      <td data-label="TARİH"><span>${esc(formatDate(r.date)||'-')}</span>${duplicateBadge}</td>
+      <td data-label="TARİH"><span>${esc(formatDate(r.date)||'-')}</span></td>
       <td data-label="SÜRE">${formatDuration(r.duration)}</td>
       <td data-label="İŞLEM"><div class="record-actions">${r.document?`<button class="icon" data-document="${esc(r.document.id)}">Belge</button>`:''}<button class="icon" data-edit="${esc(r.id)}">Düzenle</button><button class="icon danger" data-delete="${esc(r.id)}">Sil</button></div></td>
     </tr>`;
@@ -835,15 +694,6 @@ $('recordForm').addEventListener('submit',async event=>{
   record.date=normalizeDate(record.date);
   const task=TASKS.find(t=>t.id===record.taskType);
   if(task){record.group=task.group;record.taskName=task.name}
-  const sameDay=sameDayRecords(record.date,record.id||'');
-  if(record.date&&sameDay.length&&!confirm(`${formatDate(record.date)} tarihinde ${sameDay.length} başka kayıt bulunuyor.
-
-Aynı tarih kaydedilebilir. Bu tarihteki kayıtlardan yalnızca biri uygun sayılacak; uygun kayıt, başka bir tarihte henüz açılmamış iş türlerine öncelik verilerek otomatik seçilecektir.
-
-Yine de kaydedilsin mi?`)){
-    $('date').focus();
-    return;
-  }
   const issues=validation(record);
   if(issues.length&&!confirm(`Bu kayıtta eksikler var:\n\n• ${issues.join('\n• ')}\n\nYine de kaydedilsin mi?`))return;
   const button=event.submitter;
@@ -851,9 +701,8 @@ Yine de kaydedilsin mi?`)){
   button.textContent='Kaydediliyor…';
   try{
     const saved=await saveRecord(record,$('document').files[0]);
-    const duplicateCount=sameDayRecords(saved.date).length,duplicateInfo=duplicateDateInfo(state.records);
-    const duplicateMessage=duplicateCount>1?(duplicateInfo.preferredRecords.has(saved)?'Kayıt kaydedildi ve bu tarih için uygun kayıt olarak seçildi.':'Kayıt kaydedildi; aynı tarihteki başka bir kayıt uygun olarak seçildi.'):'Kayıt Drive’a kaydedildi.';
-    toast(duplicateMessage);
+    const sameDateCount=sameDayRecords(saved.date).length;
+    toast(sameDateCount>1?'Kayıt Drive’a kaydedildi. Aynı tarihteki bütün işler geçerli kabul edilir.':'Kayıt Drive’a kaydedildi.');
     reset();render();
   }catch(error){toast(error.message)}finally{button.disabled=false;button.textContent='Kaydı Drive’a kaydet'}
 });
